@@ -1,40 +1,63 @@
-/* RTO Services Hub - ad lock gate (v9, user directive Dec 2).
-   App stays LOCKED behind a full-screen gate until the ad button is tapped;
-   the tap opens the sponsor link in the external browser and unlocks 3 hours
-   (same tap-gated standard, keys and rotation as 2-sponsor.js).
-   When the 3 hours run out, the gate returns. Plain-JS injection, same pattern
-   as 2-sponsor.js / 3-capacitor-backpatch.js. Loads before them (1- prefix). */
+/* RTO Services Hub - ad lock gate (v10, fixed 2026-12-20).
+   v9 (user directive Dec 2) locked the app behind a full-screen gate until the
+   ad button was tapped, unlocking 3 hours. Three faults were found on 2026-12-19
+   and are fixed here:
+     1. z-index was 2147483646, above the DPDP consent and sign-in modal (9999),
+        so a new user could never reach consent or sign in. The gate is now 9000,
+        below that modal, and it does not render at all before consent is given.
+     2. The sponsor links are dead (they land on a Shein captcha), so the unlock
+        loop could never complete. The gate now FAILS OPEN: with no working link
+        it never blocks, and it says so in one small line. Paste a real link in
+        AD_LINK below and the 3-hour gate comes back by itself.
+     3. inset:0 is not supported by Android 9's old WebView, so the overlay may
+        not cover the screen on a Redmi Note 7. Explicit top/right/bottom/left.
+   Plain-JS injection, same pattern as 2-sponsor.js / 3-capacitor-backpatch.js. */
 (function(){
-  var LINKS=[
+  /* ===== PASTE THE REAL AD LINK HERE =====
+     One link only. While this is empty the gate stays OFF and the app is free,
+     which is the honest state: the two links used before are dead. */
+  var AD_LINK = "";
+
+  /* Dead links kept for reference only - not used while AD_LINK is empty. */
+  var LEGACY_LINKS=[
     "https://asiafilm.org/4/7feeccaa71e0c14dd5a1e903a7737650",
     "https://uplcm.com/4/12400367"
   ];
-  var K_UNTIL="@rto_ad_unlock_until", K_ROT="@rto_ad_rotation", K_LANG="@rto_lang_v1";
+  var K_UNTIL="@rto_ad_unlock_until", K_ROT="@rto_ad_rotation", K_LANG="@rto_lang_v1", K_CONSENT="@rto_consent_v1";
+  var GATE_Z=9000; /* must stay below the consent and sign-in modal at 9999 */
   function lsGet(k){try{return window.localStorage.getItem(k);}catch(e){return null;}}
   function lsSet(k,v){try{window.localStorage.setItem(k,v);}catch(e){}}
   function ml(){try{return (lsGet(K_LANG)||"").indexOf("ml")>=0;}catch(e){return false;}}
   function T(en,mlv){return ml()?mlv:en;}
+  function consented(){return !!lsGet(K_CONSENT);}
+  function hasAd(){return !!(AD_LINK && AD_LINK.length>8);}
   function nextLink(){
     var i=parseInt(lsGet(K_ROT)||"0",10)||0;
-    lsSet(K_ROT,String((i+1)%LINKS.length));
-    return LINKS[i%LINKS.length];
+    lsSet(K_ROT,String((i+1)%LEGACY_LINKS.length));
+    return LEGACY_LINKS[i%LEGACY_LINKS.length];
   }
   function unlockLeft(){
     var u=parseInt(lsGet(K_UNTIL)||"0",10)||0;
     return Math.max(0,u-Date.now());
   }
-  var ov=null;
+  var ov=null, notice=null;
   function openAd(){
-    var url=nextLink();
+    var url=hasAd()?AD_LINK:nextLink();
+    try{
+      var w=window.open(url,"_blank","noopener");
+      if(!w){throw new Error("blocked");}
+    }catch(e){
+      /* popup blocked: do not unlock on a tap that opened nothing */
+      return;
+    }
     lsSet(K_UNTIL,String(Date.now()+3*3600*1000));
-    try{window.open(url,"_blank","noopener");}catch(e){var a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}
     render();
   }
   function build(){
     ov=document.createElement("div");
     ov.id="rto-ad-gate";
     ov.setAttribute("style",
-      "position:fixed;inset:0;z-index:2147483646;"+
+      "position:fixed;top:0;right:0;bottom:0;left:0;z-index:"+GATE_Z+";"+
       "display:flex;flex-direction:column;align-items:center;justify-content:center;"+
       "background:#160608;padding:24px;text-align:center;"+
       "font-family:system-ui,-apple-system,Roboto,sans-serif;");
@@ -57,7 +80,36 @@
     var btn=ov.querySelector("#rto-ad-gate-btn");
     if(btn)btn.addEventListener("click",openAd);
   }
+  /* Ads unavailable: one small line, never a lock. Shown once per session. */
+  function showNotice(){
+    if(notice&&notice.isConnected)return;
+    try{if(window.sessionStorage.getItem("@rto_ad_notice")==="1")return;}catch(e){}
+    notice=document.createElement("div");
+    notice.id="rto-ad-notice";
+    notice.setAttribute("style",
+      "position:fixed;left:8px;right:8px;bottom:8px;z-index:"+GATE_Z+";"+
+      "background:rgba(22,6,8,.96);border:1px solid rgba(255,212,0,.35);border-radius:12px;"+
+      "color:#f2e6c8;font:400 12px/1.45 system-ui,-apple-system,Roboto,sans-serif;"+
+      "padding:10px 12px;text-align:center;");
+    notice.innerHTML=T("Ads are unavailable right now, so the app is free to use.","Ads ഇപ്പോൾ ലഭ്യമല്ല, അതിനാൽ ആപ്പ് സൗജന്യമാണ്.");
+    document.body.appendChild(notice);
+    try{window.sessionStorage.setItem("@rto_ad_notice","1");}catch(e){}
+    setTimeout(function(){if(notice&&notice.isConnected)notice.remove();},8000);
+  }
   function render(){
+    /* Never gate before consent: the DPDP screen and sign-in must come first. */
+    if(!consented()){
+      if(ov){ov.remove();ov=null;}
+      try{document.body.style.overflow="";}catch(e){}
+      return;
+    }
+    /* Fail open when there is no working ad link. */
+    if(!hasAd()){
+      if(ov){ov.remove();ov=null;}
+      try{document.body.style.overflow="";}catch(e){}
+      showNotice();
+      return;
+    }
     if(unlockLeft()>0){
       if(ov){ov.remove();ov=null;}
       try{document.body.style.overflow="";}catch(e){}
@@ -290,7 +342,7 @@
   function closeAll(){open.forEach(function(el){try{el.remove();}catch(e){}});open=[];}
   function sheet(html){
     var w=document.createElement("div");
-    w.setAttribute("style","position:fixed;inset:0;z-index:"+Z+";background:rgba(10,4,18,.82);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,Roboto,sans-serif;");
+    w.setAttribute("style","position:fixed;top:0;right:0;bottom:0;left:0;z-index:"+Z+";background:rgba(10,4,18,.82);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,Roboto,sans-serif;");
     var c=document.createElement("div");
     c.setAttribute("style","width:100%;max-width:360px;max-height:92vh;overflow-y:auto;background:#160a24;border:1px solid #3a2456;border-radius:20px;padding:26px 22px;color:#fff;text-align:center;position:relative;");
     c.innerHTML=html;
@@ -521,7 +573,16 @@
     makeBtn();
     var seen = null;
     try { seen = localStorage.getItem(SEEN_KEY); } catch (e) {}
-    if (!seen) setTimeout(showPrompt, 1500);
+    if (seen) return;
+    /* Never cover the DPDP consent or sign-in screens: wait until consent is given. */
+    var tries = 0;
+    var wait = setInterval(function () {
+      tries++;
+      var ok = false;
+      try { ok = !!localStorage.getItem('@rto_consent_v1'); } catch (e) {}
+      if (ok) { clearInterval(wait); setTimeout(showPrompt, 1200); }
+      else if (tries > 120) { clearInterval(wait); }
+    }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

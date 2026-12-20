@@ -51,14 +51,14 @@ if(!Array.prototype.at){Array.prototype.at=function(i){i=Math.trunc(i)||0;if(i<0
   
   
   <script src="4-AppEntry-3b856a035a9f0ad5533eaa5605b16d1a.js" defer></script>
-  <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  });
-}
-</script>
   
-    <script src="extras.js?v=3"></script>
+    <script src="extras.js?v=4"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
   </body>
 </html>
