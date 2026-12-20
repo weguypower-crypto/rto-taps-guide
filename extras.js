@@ -429,12 +429,12 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '#rtoGuideBtn{position:fixed;left:12px;bottom:64px;z-index:2147483000;display:flex;align-items:center;gap:8px;',
+    '#rtoGuideBtn{position:fixed;left:12px;bottom:64px;z-index:2147483647;display:flex;align-items:center;gap:8px;',
     'background:linear-gradient(135deg,#ff2d2d,#ff7a00);color:#fff;border:none;border-radius:999px;',
     'padding:11px 16px;font:700 14px/1 system-ui,-apple-system,"Noto Sans",sans-serif;letter-spacing:.2px;',
     'box-shadow:0 6px 22px rgba(255,45,45,.45);cursor:pointer}',
     '#rtoGuideBtn:active{transform:scale(.97)}',
-    '#rtoGuideOverlay{position:fixed;inset:0;z-index:2147483600;background:rgba(8,4,6,.94);display:flex;',
+    '#rtoGuideOverlay{position:fixed;inset:0;z-index:2147483647;background:rgba(8,4,6,.94);display:flex;',
     'flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}',
     '#rtoGuideOverlay video{width:100%;max-width:520px;max-height:76vh;border-radius:16px;background:#000;',
     'box-shadow:0 10px 40px rgba(0,0,0,.6)}',
@@ -446,7 +446,7 @@
     '.rtoGuideGhost{background:rgba(255,255,255,.12);color:#fff}',
     '.rtoGuideClose{position:absolute;top:14px;right:16px;background:rgba(255,255,255,.14);color:#fff;border:none;',
     'border-radius:999px;width:40px;height:40px;font:700 18px/1 system-ui,sans-serif;cursor:pointer}',
-    '#rtoGuidePrompt{position:fixed;inset:0;z-index:2147483550;background:rgba(6,3,5,.86);display:flex;',
+    '#rtoGuidePrompt{position:fixed;inset:0;z-index:2147483647;background:rgba(6,3,5,.86);display:flex;',
     'align-items:center;justify-content:center;padding:22px;box-sizing:border-box}',
     '.rtoGuideCard{background:#1d0d11;border:1px solid rgba(255,212,0,.35);border-radius:20px;padding:22px 20px;',
     'max-width:360px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.6)}',
