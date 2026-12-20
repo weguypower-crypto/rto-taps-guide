@@ -580,7 +580,10 @@
       tries++;
       var ok = false;
       try { ok = !!localStorage.getItem('@rto_consent_v1'); } catch (e) {}
-      if (ok) { clearInterval(wait); setTimeout(showPrompt, 1200); }
+      /* and only once the sign-in screen is gone, so the offer never covers it */
+      var onSignIn = false;
+      try { onSignIn = document.body && document.body.innerText.indexOf('Send code') >= 0; } catch (e) {}
+      if (ok && !onSignIn) { clearInterval(wait); setTimeout(showPrompt, 1200); }
       else if (tries > 120) { clearInterval(wait); }
     }, 1500);
   }
