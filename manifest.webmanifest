@@ -1,0 +1,16 @@
+{
+  "name": "RTO Services Hub",
+  "short_name": "RTO Hub",
+  "description": "Kerala RTO services in one app - vehicle, license and fine services.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c0e12",
+  "theme_color": "#8b5cf6",
+  "icons": [
+    { "src": "pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
