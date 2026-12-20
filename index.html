@@ -29,7 +29,18 @@
         flex: 1;
       }
     </style>
-  </head>
+    <style id="rto-adbar-css">
+    #rto-adbar{position:fixed;left:0;right:0;bottom:0;height:58px;
+      padding:4px 0 calc(4px + env(safe-area-inset-bottom));box-sizing:border-box;
+      background:#f6f6f8;border-top:1px solid #e6e6ea;z-index:5;
+      display:flex;align-items:center;justify-content:center;overflow:hidden;}
+    #rto-adbar iframe{width:320px;height:50px;border:0;display:block;overflow:hidden;background:transparent;}
+    body.rto-adbar-on{padding-bottom:calc(58px + env(safe-area-inset-bottom));}
+    body.rto-adbar-on #rto-sponsor-bar{bottom:calc(58px + env(safe-area-inset-bottom)) !important;}
+    body.rto-adbar-on #rto-plans-pill{bottom:calc(144px + env(safe-area-inset-bottom)) !important;}
+    body.rto-adbar-on #rtoGuideBtn{bottom:calc(122px + env(safe-area-inset-bottom)) !important;}
+  </style>
+</head>
 
   <body>
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
@@ -52,7 +63,7 @@ if(!Array.prototype.at){Array.prototype.at=function(i){i=Math.trunc(i)||0;if(i<0
   
   <script src="4-AppEntry-3b856a035a9f0ad5533eaa5605b16d1a.js" defer></script>
   
-    <script src="extras.js?v=5"></script>
+    <script src="extras.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
@@ -60,5 +71,9 @@ if(!Array.prototype.at){Array.prototype.at=function(i){i=Math.trunc(i)||0;if(i<0
       });
     }
   </script>
+    <div id="rto-adbar" aria-hidden="true">
+    <iframe src="adbar.html" width="320" height="50" scrolling="no" frameborder="0" title="Advertisement"></iframe>
+  </div>
+  <script src="adbar.js?v=1"></script>
   </body>
 </html>

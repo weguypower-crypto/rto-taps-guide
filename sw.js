@@ -7,7 +7,7 @@
        new build while online and still opens offline;
      - other same-origin files are stale-while-revalidate;
      - cross-origin requests (Appwrite sign-in, ad networks) are never touched. */
-var VERSION = 'rto-shell-2026-12-20-1';
+var VERSION = 'rto-shell-2026-12-20-2';
 var SHELL = './index.html';
 
 self.addEventListener('install', function (e) {
