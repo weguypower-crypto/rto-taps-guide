@@ -498,17 +498,41 @@
     '.rtoGuideGhost{background:rgba(255,255,255,.12);color:#fff}',
     '.rtoGuideClose{position:absolute;top:14px;right:16px;background:rgba(255,255,255,.14);color:#fff;border:none;',
     'border-radius:999px;width:40px;height:40px;font:700 18px/1 system-ui,sans-serif;cursor:pointer}',
+    /* pointer-events: the backdrop never swallows a tap meant for the screen
+       underneath (the sign-in action); only the card itself takes taps. */
     '#rtoGuidePrompt{position:fixed;inset:0;z-index:2147483647;background:rgba(6,3,5,.86);display:flex;',
-    'align-items:center;justify-content:center;padding:22px;box-sizing:border-box}',
+    'align-items:center;justify-content:center;padding:22px;box-sizing:border-box;pointer-events:none}',
     '.rtoGuideCard{background:#1d0d11;border:1px solid rgba(255,212,0,.35);border-radius:20px;padding:22px 20px;',
-    'max-width:360px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.6)}',
+    'max-width:360px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.6);pointer-events:auto}',
     '.rtoGuideCard h3{color:#fff;font:800 19px/1.25 system-ui,-apple-system,"Noto Sans",sans-serif;margin:0 0 8px}',
     '.rtoGuideCard p{color:#e6d9dc;font:400 14px/1.5 system-ui,-apple-system,"Noto Sans",sans-serif;margin:0 0 6px}',
-    '.rtoGuideCard p.ml{font-family:"Noto Sans Malayalam",system-ui,sans-serif;color:#f4c9cf}'
+    '.rtoGuideCard p.ml{font-family:"Noto Sans Malayalam",system-ui,sans-serif;color:#f4c9cf}',
+    /* The app renders its own "Sign out" pill as position:absolute right:8 bottom:8,
+       which lands on the Plans pill at the bottom right. Move it left of Plans so
+       the two never overlap. Only its position changes; it still signs out. */
+    '[data-testid="logout"]{right:110px !important;bottom:8px !important;}'
   ].join('');
   document.head.appendChild(css);
 
   function t(en, mlTxt) { return ml ? mlTxt : en; }
+
+  /* True while any part of the sign-in flow is on screen: the email step, the
+     one-time-code step, the resend/change-email states and the "signed in
+     elsewhere" box. Detected from the app's own test ids (language independent),
+     with a copy fallback for builds without them. When in doubt: treat the
+     screen as sign-in, because covering it blocks the user. */
+  function signInVisible() {
+    try {
+      if (document.querySelector('[data-testid="email"],[data-testid="send"],[data-testid="code"],[data-testid="verify"],[data-testid="change"],[data-testid="newcode"],[data-testid="conflict-signout"]')) return true;
+    } catch (e) { return true; }
+    var txt = '';
+    try { txt = (document.body && document.body.innerText) || ''; } catch (e) { return true; }
+    if (!txt) return true;
+    return txt.indexOf('Send code') >= 0 || txt.indexOf('Verify and sign in') >= 0 ||
+      txt.indexOf('Resend in') >= 0 || txt.indexOf('Use a different email') >= 0 ||
+      txt.indexOf('Send a new code') >= 0 || txt.indexOf('Sign in with your email') >= 0 ||
+      txt.indexOf('Sign out and retry') >= 0;
+  }
 
   function makeBtn() {
     if (document.getElementById('rtoGuideBtn')) return;
@@ -547,6 +571,8 @@
 
   function showPrompt() {
     if (document.getElementById('rtoGuidePrompt')) return;
+    /* Never put the card over the sign-in flow. */
+    if (signInVisible()) return;
     var p = document.createElement('div');
     p.id = 'rtoGuidePrompt';
     p.innerHTML =
@@ -567,6 +593,12 @@
       try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) {}
       p.remove();
     };
+    /* If a sign-in screen appears while the card is open (for example the
+       session expires), take the card away instead of covering the form. */
+    var guard = setInterval(function () {
+      if (!p.isConnected) { clearInterval(guard); return; }
+      if (signInVisible()) { p.remove(); clearInterval(guard); }
+    }, 1000);
   }
 
   function boot() {
@@ -574,16 +606,16 @@
     var seen = null;
     try { seen = localStorage.getItem(SEEN_KEY); } catch (e) {}
     if (seen) return;
-    /* Never cover the DPDP consent or sign-in screens: wait until consent is given. */
+    /* Never cover the DPDP consent or the sign-in flow: wait until consent is
+       given AND no sign-in screen is showing (email step, code step, resend,
+       change-email, conflict box). The old check only looked for "Send code",
+       so the card appeared over the code screen and covered "Verify and sign in". */
     var tries = 0;
     var wait = setInterval(function () {
       tries++;
       var ok = false;
       try { ok = !!localStorage.getItem('@rto_consent_v1'); } catch (e) {}
-      /* and only once the sign-in screen is gone, so the offer never covers it */
-      var onSignIn = false;
-      try { onSignIn = document.body && document.body.innerText.indexOf('Send code') >= 0; } catch (e) {}
-      if (ok && !onSignIn) { clearInterval(wait); setTimeout(showPrompt, 1200); }
+      if (ok && !signInVisible()) { clearInterval(wait); setTimeout(showPrompt, 1200); }
       else if (tries > 120) { clearInterval(wait); }
     }, 1500);
   }
